@@ -74,15 +74,28 @@ def verify_layout(book, ref):
 
 
 def verify_links(book, ref):
-    for name, addresses in {'总结表': ['K2', 'L2', 'M2', 'N2'],
-                            '一般冲刷': ['C2'], '逐墩局部冲刷': ['G2', 'G3']}.items():
-        for addr in addresses:
-            equal(f'公式 {name}!{addr}', book[name][addr].value, ref[name][addr].value)
+    for addr in ('K2', 'L2', 'M2'):
+        equal('总结表!'+addr,book['总结表'][addr].value,ref['总结表'][addr].value)
+    equal('一般冲刷公式',book['一般冲刷']['C2'].value,ref['一般冲刷']['C2'].value)
+    region = "'逐墩局部冲刷'!F2:F3"
+    equal('最大坑深公式',book['总结表']['N2'].value,f'=IF(COUNT({region})=2,MAX({region}),"")')
+    for addr in ('G2','H2','G3','H3'):
+        equal('控制估算高程留空 '+addr,book['逐墩局部冲刷'][addr].value,None)
 
 
 def verify_details(book, ref):
     for name in ['桥位资料', '断面测点', '桥墩资料', '断面水力', '桥梁壅水', '一般冲刷', '逐墩局部冲刷']:
         s, tmpl = book[name], ref[name]
+        if name == '逐墩局部冲刷':
+            equal('逐墩明细尺寸',(s.max_row,s.max_column),(3,10))
+            equal('局部坑深列',s['F1'].value,'局部冲刷深度 hᵦ（m）')
+            equal('一般冲刷线高程列',s['G1'].value,'该墩一般冲刷线高程（m）')
+            equal('局部冲刷坑底列',s['H1'].value,'该墩局部冲刷坑底高程（m）')
+            for i in (2,3):
+                equal('墩号',s[f'A{i}'].value,tmpl[f'A{i}'].value)
+                equal('水深来源',s[f'I{i}'].value,tmpl[f'H{i}'].value)
+                equal('冲刷分支',s[f'J{i}'].value,tmpl[f'I{i}'].value)
+            continue
         equal(name+' 尺寸', (s.max_row, s.max_column), (tmpl.max_row, tmpl.max_column))
         for row in tmpl:
             for cell in row:
@@ -95,7 +108,7 @@ def verify_details(book, ref):
                 elif name in ('桥位资料', '断面测点', '桥墩资料') or cell.column == 1:
                     close(f'{name}!{cell.coordinate}', v, cell.value)
     log = list(book['计算过程'].values)
-    for term in ('曼宁公式', 'A.2.3-1', 'A.3.5-6', 'A.3.5-13', 'JTG C30', '项目差值'):
+    for term in ('曼宁公式', 'A.2.3-1', 'A.3.5-6', 'A.3.5-13', 'JTG C30', '一般冲刷线'):
         equal('计算过程记录 '+term, any(term in str(cell) for row in log for cell in row), True)
 
 
@@ -114,7 +127,7 @@ def verify_logic(book, cfg, spec):
     hp = (cfg['a']*discharge/val(h, 'B12')*(maximum/val(h, 'B14'))**(5/3)/(0.33/cfg['il']))**(5/8)
     close('一般冲刷后最大水深', val(gen, 'A2'), hp)
     close('一般冲刷独立列示', val(summary, 'M2'), hp - maximum)
-    deltas = []
+    depths = []
     for i, (x, _, width) in enumerate(cfg['piers'], 2):
         (x1,y1),(x2,y2) = next((a,b) for a,b in zip(cfg['points'],cfg['points'][1:]) if a[0]<=x<=b[0])
         h0 = cfg['z'] - (y1 + (y2-y1)*(x-x1)/(x2-x1))
@@ -125,11 +138,11 @@ def verify_logic(book, cfg, spec):
         hb = 0.83*cfg['k']*width**0.6*cfg['il']**1.25*approach
         close(f'第{i-1}墩墩前流速', val(local, f'E{i}'), approach)
         close(f'第{i-1}墩公式坑深', val(local, f'F{i}'), hb)
-        delta = hb - h0
-        close(f'第{i-1}墩有符号项目差值', val(local, f'G{i}'), delta)
-        deltas.append(delta)
-    close('总结表局部冲刷取最大代数值', val(summary, 'N2'), max(deltas))
-    equal('控制墩号', val(local, f'A{2+deltas.index(max(deltas))}'), spec['控制墩号'])
+        equal(f'第{i-1}墩缺少同墩一般冲刷线', val(local, f'G{i}'), None)
+        equal(f'第{i-1}墩缺少同墩坑底高程', val(local, f'H{i}'), None)
+        depths.append(hb)
+    close('总结表最大局部冲刷深度', val(summary, 'N2'), max(depths))
+    equal('控制墩号', val(local, f'A{2+depths.index(max(depths))}'), spec['控制墩号'])
 
 
 def run_skill(skill, src, target):
@@ -148,7 +161,7 @@ def verify_cli(output, spec):
     equal('CLI 墩数', len(output['逐墩']), 2)
     for i, row in enumerate(output['逐墩'], 2):
         equal('CLI 墩号', row['墩号'], i-1)
-        for field, col in [('原水深','C'),('公式坑深','F'),('项目差值','G')]:
+        for field, col in [('原水深','C'),('局部冲刷深度','F')]:
             close('CLI '+field, row[field], values['逐墩局部冲刷'][f'{col}{i}'])
 
 
@@ -160,9 +173,18 @@ def variants(skill, cfg, tmp, spec):
     s = load_workbook(target, data_only=True)
     equal('图斑编码文本及前导零', s['总结表']['B2'].value, swapped['plotCode'])
     base = spec['工作表缓存基准']['逐墩局部冲刷']
-    for row, addr in [(2,'G3'), (3,'G2')]:
-        close('墩位换序后的项目差值', s['逐墩局部冲刷'][f'G{row}'].value, base[addr])
-    close('换序后仍取边坡墩', s['总结表']['N2'].value, base['G2'])
+    for row, addr in [(2,'F3'), (3,'F2')]:
+        close('墩位换序后的坑深', s['逐墩局部冲刷'][f'F{row}'].value, base[addr])
+    close('换序后仍取主槽墩', s['总结表']['N2'].value, base['F3'])
+    src, target = tmp/'同墩水深.json', tmp/'同墩水深.xlsx'
+    piers = [cfg['piers'][0] + [3.25], cfg['piers'][1]]
+    src.write_text(json.dumps(dict(cfg, piers=piers), ensure_ascii=False), encoding='utf-8')
+    out = run_skill(skill, src, target)
+    detail = load_workbook(target, data_only=True)['逐墩局部冲刷']
+    close('一般冲刷线高程', detail['G2'].value, cfg['z'] - 3.25)
+    close('坑底高程', detail['H2'].value, cfg['z'] - 3.25 - detail['F2'].value)
+    close('CLI 坑底高程', out['逐墩'][0]['坑底高程'], detail['H2'].value)
+    equal('另一墩仍缺同墩水深', detail['H3'].value, None)
     src, target = tmp/'无墩.json', tmp/'无墩.xlsx'
     src.write_text(json.dumps(dict(cfg, piers=[]), ensure_ascii=False), encoding='utf-8')
     out = run_skill(skill, src, target)
@@ -173,16 +195,16 @@ def variants(skill, cfg, tmp, spec):
     close('无墩天然流量', s['断面水力']['B9'].value, spec['工作表缓存基准']['断面水力']['B9'], 1e-6)
 
 
-def negative_tests(ref, cfg, spec):
+def negative_tests(candidate, ref, cfg, spec):
     # 只改内存里的副本，分别攻测公式、缓存值和格式三个入口。
     for sheet, addr, corrupt, check, label, cached in [
-        ('逐墩局部冲刷','G2',"=F2+D2-C2",lambda b: verify_links(b,ref),'逐墩错加 hₚ',False),
-        ('总结表','N2',"=M2+MAX('逐墩局部冲刷'!G2:G3)",lambda b: verify_links(b,ref),'汇总重叠加',False),
-        ('总结表','N2',0,lambda b: verify_logic(b,cfg,spec),'负值被清零',True),
-        ('总结表','N2',-3.477408181988925,lambda b: verify_logic(b,cfg,spec),'错误控制墩',True),
+        ('逐墩局部冲刷','G2',"=F2+D2-C2",lambda b: verify_links(b,ref),'错误填入一般冲刷线',False),
+        ('总结表','N2',"=M2+MAX('逐墩局部冲刷'!F2:F3)",lambda b: verify_links(b,ref),'汇总重叠加',False),
+        ('总结表','N2',0,lambda b: verify_logic(b,cfg,spec),'坑深误清零',True),
+        ('总结表','N2',0.8604766139315322,lambda b: verify_logic(b,cfg,spec),'错误控制墩',True),
         ('总结表','L2','0.00',lambda b: verify_layout(b,ref),'壅水显示精度丢失',False),
     ]:
-        book = load_workbook(REF, data_only=cached)
+        book = load_workbook(candidate, data_only=cached)
         cell = book[sheet][addr]
         if label == '壅水显示精度丢失':
             cell.number_format = corrupt
@@ -233,7 +255,7 @@ def main():
         if not args.workbook:
             variants(skill.resolve(), cfg, tmp, spec)
             print('通过：桥墩换序、图斑文本编码、无墩工况')
-        negative_tests(ref, cfg, spec)
+        negative_tests(candidate, ref, cfg, spec)
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)
             with args.out.open('xb') as out:
