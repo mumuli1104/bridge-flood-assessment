@@ -1,0 +1,13 @@
+interface:
+  display_name: 表格透视与图表分析
+  short_description: 导入 Excel 或 CSV，按当前工作表的字段做透视汇总、双轴图和关联分析
+  default_prompt: 用 $pivot-chart-studio 打开我的表格，用当前工作表的列名选择筛选字段和图表指标。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
