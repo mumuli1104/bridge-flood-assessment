@@ -1,16 +1,15 @@
-# 水利计算与表格分析技能
+# 水利计算技能｜桥梁洪评联算 · 浙江短历时设计雨量
 
-这里提供三个可独立安装的 ChatGPT 技能。按计算任务选择对应的 ZIP。
+这里提供两个可独立安装的 ChatGPT 技能。按计算任务选择对应的 ZIP。
 
 | 技能 | 适用任务 | 下载安装包 |
 | --- | --- | --- |
 | **桥梁洪评联算** | 根据断面和桥墩资料，计算流量、阻水率、壅水、一般冲刷和逐墩局部冲刷，导出 Excel 总结表。 | [下载桥梁洪评联算 ZIP](https://github.com/mumuli1104/bridge-flood-assessment/raw/refs/heads/main/dist/bridge-flood-assessment.zip) |
 | **浙江短历时设计雨量** | 按《浙江省短历时暴雨》（2003 年版），由各定点雨量均值、Cv 和设计频率计算点雨量、面雨量。 | [下载浙江短历时设计雨量 ZIP](https://github.com/mumuli1104/bridge-flood-assessment/raw/refs/heads/main/zhejiang-rainfall-design/zhejiang-rainfall-design.zip) |
-| **[表格透视与图表分析](./pivot-chart-studio/SKILL.md)** | 导入 Excel 或 CSV，拖放字段做透视汇总、绘制双轴图，点击数值追溯原表记录。 | [下载技能 ZIP](https://github.com/mumuli1104/bridge-flood-assessment/raw/refs/heads/main/dist/pivot-chart-studio.zip) |
 
 下载所选 ZIP 后，在支持技能上传的 ChatGPT 工作区打开 **插件 → 技能 → 添加 → 从电脑上传**，选择刚下载的文件。
 
-只想在电脑上分析表格，可以直接[下载离线 HTML](https://github.com/mumuli1104/bridge-flood-assessment/raw/refs/heads/main/dist/pivot-chart-studio.html)，用浏览器打开并选择本地文件。
+“表格透视与图表分析”已迁至[独立仓库](https://github.com/mumuli1104/pivot-chart-studio)，最新技能安装包和离线 HTML 均在新仓库发布。
 
 查看 [浙江短历时设计雨量使用说明](./zhejiang-rainfall-design/README.md)，或阅读下面的桥梁洪评联算验收步骤。
 
